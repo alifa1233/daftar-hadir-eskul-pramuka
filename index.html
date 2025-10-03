@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manajemen Eskul Digital</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons for modern icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Chart.js for reports -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        .sidebar-icon { stroke-width: 1.5; }
+        .active-nav-link { background-color: #4f46e5; color: white; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .modal-enter { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .admin-only, .admin-only-block, .anggota-only, .anggota-only-block { display: none; } /* Hide by default */
+        .is-admin .admin-only, .is-admin .admin-only-block { display: flex; }
+        .is-admin .admin-only-block { display: block; }
+        .is-anggota .anggota-only, .is-anggota .anggota-only-block { display: flex; }
+        .is-anggota .anggota-only-block { display: block; }
+        .form-radio { accent-color: #4f46e5; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <div id="app" class="h-screen w-screen overflow-hidden">
+        
+        <!-- Login Screen -->
+        <div id="login-screen" class="w-full h-full flex items-center justify-center bg-indigo-600">
+            <div class="w-full max-w-md bg-white p-8 rounded-2xl shadow-2xl text-center">
+                <div class="flex justify-center mb-4"><i data-lucide="scan-line" class="w-16 h-16 text-indigo-600"></i></div>
+                <h1 class="text-3xl font-bold mb-2">Manajemen Eskul</h1>
+                <p class="text-slate-500 mb-6">Sistem Daftar Hadir Digital</p>
+                <form id="login-form">
+                    <div class="mb-4 text-left">
+                        <label class="block text-sm font-medium text-slate-600 mb-2">Login sebagai:</label>
+                        <div class="flex gap-6">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="role" value="anggota" class="form-radio h-4 w-4" checked>
+                                <span class="ml-2 text-slate-700">Anggota</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="role" value="admin" class="form-radio h-4 w-4">
+                                <span class="ml-2 text-slate-700">Pengurus</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mb-4 text-left">
+                        <label for="name" class="block text-sm font-medium text-slate-600 mb-1">Nama Lengkap</label>
+                        <input type="text" id="name" placeholder="Masukkan nama lengkap Anda" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <div class="mb-4 text-left">
+                        <label for="email" class="block text-sm font-medium text-slate-600 mb-1">Email</label>
+                        <input type="email" id="email" value="siswa@eskul.id" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <div class="mb-6 text-left">
+                        <label for="password" class="block text-sm font-medium text-slate-600 mb-1">Password</label>
+                        <input type="password" id="password" value="" placeholder="Masukkan password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition">Login</button>
+                    <p class="text-xs text-slate-400 mt-4">Hint: Admin pw: <span class="font-mono">pengurus</span> | Anggota pw: <span class="font-mono">anggota</span></p>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main App Interface -->
+        <div id="main-app" class="hidden h-full w-full md:flex">
+            <!-- Sidebar Navigation -->
+            <nav class="w-64 bg-indigo-800 text-white flex flex-col p-4">
+                <div class="flex items-center gap-3 mb-8 px-2">
+                    <i data-lucide="cpu" class="w-8 h-8"></i>
+                    <span id="eskul-name-sidebar" class="text-xl font-bold"></span>
+                </div>
+                <ul class="flex flex-col gap-2 flex-grow">
+                    <li><a href="#" class="nav-link" data-view="dashboard"><i data-lucide="layout-dashboard" class="sidebar-icon w-5 h-5"></i> Dashboard</a></li>
+                    <li><a href="#" class="nav-link" data-view="kehadiran"><i data-lucide="qr-code" class="sidebar-icon w-5 h-5"></i> Presensi</a></li>
+                    <li><a href="#" class="nav-link" data-view="jadwal"><i data-lucide="calendar" class="sidebar-icon w-5 h-5"></i> Jadwal & Event</a></li>
+                    <li><a href="#" class="nav-link" data-view="laporan"><i data-lucide="pie-chart" class="sidebar-icon w-5 h-5"></i> Laporan</a></li>
+                    <li><a href="#" class="nav-link" data-view="peringkat"><i data-lucide="trophy" class="sidebar-icon w-5 h-5"></i> Peringkat</a></li>
+                    <li><a href="#" class="nav-link" data-view="keuangan"><i data-lucide="wallet" class="sidebar-icon w-5 h-5"></i> Keuangan</a></li>
+                    <li class="admin-only"><a href="#" class="nav-link" data-view="anggota"><i data-lucide="users" class="sidebar-icon w-5 h-5"></i> Anggota</a></li>
+                    <li class="admin-only"><a href="#" class="nav-link" data-view="pengaturan"><i data-lucide="settings" class="sidebar-icon w-5 h-5"></i> Pengaturan</a></li>
+                </ul>
+                <div class="mt-auto">
+                    <div class="flex items-center gap-3 mb-4 px-2 py-2 bg-indigo-900/50 rounded-lg">
+                        <img src="https://placehold.co/40x40/e0e7ff/4f46e5?text=A" id="user-avatar-sidebar" class="w-10 h-10 rounded-full">
+                        <div>
+                            <p class="font-semibold" id="user-name-sidebar"></p>
+                            <p class="text-sm text-indigo-300" id="user-role-sidebar"></p>
+                        </div>
+                    </div>
+                    <a href="#" id="logout-btn" class="nav-link"><i data-lucide="log-out" class="sidebar-icon w-5 h-5"></i> Logout</a>
+                </div>
+            </nav>
+
+            <!-- Main Content Area -->
+            <main class="flex-1 bg-slate-100 overflow-y-auto p-8">
+                <!-- All views will be dynamically shown here -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="modal-container"></div>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-8 right-8 bg-slate-800 text-white py-3 px-6 rounded-lg shadow-lg transition-transform duration-300 translate-y-16">
+        <p id="toast-message"></p>
+    </div>
+
+<!-- TEMPLATES FOR VIEWS AND MODALS -->
+<template id="view-dashboard">
+    <h1 class="text-3xl font-bold mb-1">Selamat Datang, <span id="user-name-dashboard"></span>!</h1>
+    <p class="text-slate-500 mb-8">Ini ringkasan aktivitas eskul Anda.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4 admin-only"><div class="p-3 bg-blue-100 rounded-full"><i data-lucide="users" class="w-6 h-6 text-blue-600"></i></div><div><p class="text-slate-500 text-sm">Total Anggota</p><p class="text-2xl font-bold" id="member-count"></p></div></div>
+        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4"><div class="p-3 bg-green-100 rounded-full"><i data-lucide="check-circle" class="w-6 h-6 text-green-600"></i></div><div><p class="text-slate-500 text-sm">Kehadiran Saya</p><p class="text-2xl font-bold" id="kehadiran-count"></p></div></div>
+        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4"><div class="p-3 bg-yellow-100 rounded-full"><i data-lucide="star" class="w-6 h-6 text-yellow-600"></i></div><div><p class="text-slate-500 text-sm">Poin Saya</p><p class="text-2xl font-bold" id="poin-count"></p></div></div>
+        <div class="bg-white p-6 rounded-xl shadow-md flex items-center gap-4"><div class="p-3 bg-red-100 rounded-full"><i data-lucide="award" class="w-6 h-6 text-red-600"></i></div><div><p class="text-slate-500 text-sm">Lencana</p><p class="text-2xl font-bold" id="lencana-count"></p></div></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+        <div class="lg:col-span-3 bg-white p-6 rounded-xl shadow-md">
+            <h2 class="text-xl font-bold mb-4">Jadwal Terdekat</h2>
+            <div id="jadwal-terdekat-list" class="space-y-4"></div>
+        </div>
+        <div class="lg:col-span-2 space-y-8">
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">Pengumuman</h2>
+                    <button id="edit-announcement-btn" class="admin-only-block text-indigo-600 hover:text-indigo-800"><i data-lucide="edit"></i></button>
+                </div>
+                <div id="announcement-list" class="space-y-4"></div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md admin-only-block">
+                 <h2 class="text-xl font-bold mb-4">Aktivitas Terbaru</h2>
+                 <div id="activity-log-list" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+    <button id="feedback-btn" class="fixed bottom-8 right-8 bg-indigo-600 text-white rounded-full p-4 shadow-lg hover:bg-indigo-700 transition"><i data-lucide="message-square-plus"></i></button>
+</template>
+
+<template id="view-kehadiran">
+    <h1 class="text-3xl font-bold mb-8">Catat Kehadiran</h1>
+    <div class="bg-white p-8 rounded-xl shadow-md max-w-2xl mx-auto text-center">
+        <h2 class="text-xl font-semibold mb-2">Siap untuk Latihan Hari Ini?</h2>
+        <p class="text-slate-500 mb-6">Pilih metode presensi di bawah ini.</p>
+        <div class="flex flex-col md:flex-row gap-4 justify-center">
+            <button id="scan-qr-btn" class="flex-1 bg-indigo-600 text-white py-4 px-6 rounded-lg font-semibold hover:bg-indigo-700 transition flex items-center justify-center gap-2"><i data-lucide="qr-code"></i> Scan QR Code</button>
+            <button id="manual-presence-btn" class="flex-1 bg-slate-200 text-slate-700 py-4 px-6 rounded-lg font-semibold hover:bg-slate-300 transition flex items-center justify-center gap-2"><i data-lucide="mouse-pointer-click"></i> Presensi Manual</button>
+        </div>
+    </div>
+</template>
+
+<template id="view-jadwal">
+    <div class="flex justify-between items-center mb-8">
+        <h1 class="text-3xl font-bold">Jadwal & Event</h1>
+        <button id="add-schedule-btn" class="admin-only-block bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-700 transition flex items-center gap-2"><i data-lucide="plus"></i> Tambah Jadwal</button>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow-md">
+        <div id="jadwal-list" class="space-y-4"></div>
+    </div>
+</template>
+
+<template id="view-laporan">
+    <h1 class="text-3xl font-bold mb-8">Laporan Kehadiran</h1>
+    <div class="admin-only-block bg-white p-6 rounded-xl shadow-md mb-8">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold">Riwayat Kehadiran Semua Anggota</h2>
+            <button id="export-csv-btn" class="bg-green-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-green-700 transition flex items-center gap-2"><i data-lucide="download"></i> Ekspor CSV</button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-slate-50">
+                    <tr class="border-b">
+                        <th class="p-3">Tanggal</th>
+                        <th class="p-3">Nama</th>
+                        <th class="p-3">Kelas</th>
+                        <th class="p-3">Dokumentasi</th>
+                    </tr>
+                </thead>
+                <tbody id="semua-riwayat-kehadiran-table"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="bg-white p-6 rounded-xl shadow-md"><h2 class="text-xl font-bold mb-4">Statistik Kehadiran Bulanan</h2><canvas id="attendanceChart"></canvas></div>
+        <div class="bg-white p-6 rounded-xl shadow-md"><h2 class="text-xl font-bold mb-4">Riwayat Kehadiran Pribadi</h2><div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b"><th class="p-3">Tanggal</th><th class="p-3">Status</th></tr></thead><tbody id="riwayat-kehadiran-table"></tbody></table></div></div>
+    </div>
+</template>
+
+<template id="view-peringkat">
+    <h1 class="text-3xl font-bold mb-8">Papan Peringkat</h1>
+    <div id="leaderboard-list" class="space-y-3"></div>
+</template>
+
+<template id="view-anggota">
+    <div class="flex justify-between items-center mb-8">
+        <h1 class="text-3xl font-bold">Manajemen Anggota</h1>
+        <button id="add-member-btn" class="bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-700 transition flex items-center gap-2"><i data-lucide="plus"></i> Tambah Anggota</button>
+    </div>
+    <div class="bg-white rounded-xl shadow-md overflow-hidden"><table class="w-full text-left"><thead class="bg-slate-50"><tr class="border-b"><th class="p-4">Nama</th><th class="p-4">Email</th><th class="p-4">Poin</th><th class="p-4">Aksi</th></tr></thead><tbody id="member-list-table"></tbody></table></div>
+</template>
+
+<template id="view-keuangan">
+    <h1 class="text-3xl font-bold mb-8">Keuangan Eskul</h1>
+    
+    <!-- Anggota View -->
+    <div class="anggota-only-block">
+        <div class="max-w-xl mx-auto bg-white p-8 rounded-xl shadow-md text-center">
+            <i data-lucide="dollar-sign" class="w-16 h-16 mx-auto mb-4 text-green-500 bg-green-100 p-4 rounded-full"></i>
+            <h2 class="text-xl font-semibold mb-2">Pembayaran Uang Kas</h2>
+            <p class="text-slate-500 mb-6">Status pembayaran Anda untuk bulan ini.</p>
+            <div id="kas-status-card" class="p-6 rounded-lg mb-6">
+                <!-- Status will be rendered here -->
+            </div>
+            <button id="bayar-kas-btn" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition disabled:bg-slate-300">
+                Bayar Uang Kas
+            </button>
+        </div>
+    </div>
+
+    <!-- Admin View -->
+    <div class="admin-only-block">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+             <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-md text-center"><p class="text-slate-500 text-sm">Total Pemasukan</p><p id="total-income" class="text-2xl font-bold text-green-600"></p></div>
+                <div class="bg-white p-6 rounded-xl shadow-md text-center"><p class="text-slate-500 text-sm">Total Pengeluaran</p><p id="total-expense" class="text-2xl font-bold text-red-600"></p></div>
+                <div class="bg-white p-6 rounded-xl shadow-md text-center"><p class="text-slate-500 text-sm">Saldo Akhir</p><p id="final-balance" class="text-3xl font-bold text-indigo-600"></p></div>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div class="lg:col-span-3 bg-white p-6 rounded-xl shadow-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">Riwayat Transaksi</h2>
+                    <button id="add-transaction-btn" class="bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-700 transition flex items-center gap-2"><i data-lucide="plus"></i> Tambah</button>
+                </div>
+                <div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b"><th class="p-3">Tanggal</th><th class="p-3">Deskripsi</th><th class="p-3">Jumlah</th></tr></thead><tbody id="transaction-list"></tbody></table></div>
+            </div>
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
+                <h2 class="text-xl font-bold mb-4">Status Uang Kas Anggota</h2>
+                <div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="border-b"><th class="p-3">Nama</th><th class="p-3">Status</th></tr></thead><tbody id="kas-status-list"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<template id="view-pengaturan">
+    <h1 class="text-3xl font-bold mb-8">Pengaturan Eskul</h1>
+    <div class="bg-white p-8 rounded-xl shadow-md max-w-2xl">
+        <div class="mb-6">
+            <label for="eskul-name-input" class="block text-sm font-medium text-slate-600 mb-1">Nama Eskul</label>
+            <input type="text" id="eskul-name-input" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <button id="save-settings-btn" class="bg-indigo-600 text-white py-2 px-5 rounded-lg font-semibold hover:bg-indigo-700 transition">Simpan Perubahan</button>
+    </div>
+</template>
+
+<template id="modal-template">
+    <div class="modal-overlay fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 modal-enter">
+        <div class="modal-content bg-white rounded-2xl shadow-xl w-full max-w-md p-6 relative">
+            <button class="modal-close absolute top-4 right-4 text-slate-500 hover:text-slate-800"><i data-lucide="x" class="w-6 h-6"></i></button>
+            <h2 class="modal-title text-2xl font-bold mb-4"></h2>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+</template>
+
+
+<script>
+// Main App Logic
+document.addEventListener('DOMContentLoaded', () => {
+    // --- APP INITIALIZATION ---
+    const app = {
+        // --- STATE ---
+        state: {
+            eskulName: "pramuka",
+            currentUser: null,
+            currentView: 'login',
+            attendanceChart: null,
+            html5QrCode: null,
+            kasAmount: 10000,
+            users: {
+                "admin@eskul.id": { id: "u1", name: "Admin Eskul", role: "admin", avatar: "A", stats: { kehadiran: 0, poin: 0, lencana: 0 }, kasStatus: {} },
+                "siswa@eskul.id": { id: "u2", name: "Siswa Eskul", role: "anggota", avatar: "S", stats: { kehadiran: 0, poin: 0, lencana: 0 }, kasStatus: {} }
+            },
+            schedule: [],
+            attendance: [],
+            announcements: [
+                { title: "Selamat Datang!", body: "Belum ada pengumuman. Admin bisa mengubah ini di dashboard."},
+            ],
+            transactions: [],
+            activityLog: []
+        },
+
+        // --- DOM ELEMENTS ---
+        elements: {
+            app: document.getElementById('app'),
+            loginScreen: document.getElementById('login-screen'),
+            mainApp: document.getElementById('main-app'),
+            mainContent: document.querySelector('#main-app main'),
+            modalContainer: document.getElementById('modal-container'),
+            toast: document.getElementById('toast'),
+            toastMessage: document.getElementById('toast-message'),
+        },
+
+        // --- CORE METHODS ---
+        init() {
+            this.elements.loginScreen.querySelector('form').addEventListener('submit', this.handleLogin.bind(this));
+            this.elements.mainApp.querySelector('#logout-btn').addEventListener('click', this.handleLogout.bind(this));
+            this.elements.mainApp.querySelectorAll('.nav-link[data-view]').forEach(link => {
+                link.addEventListener('click', e => {
+                    e.preventDefault();
+                    this.showView(link.dataset.view);
+                });
+            });
+            lucide.createIcons();
+        },
+
+        handleLogin(e) {
+            e.preventDefault();
+            const selectedRole = this.elements.loginScreen.querySelector('input[name="role"]:checked').value;
+            const name = this.elements.loginScreen.querySelector('#name').value.trim();
+            const email = this.elements.loginScreen.querySelector('#email').value;
+            const password = this.elements.loginScreen.querySelector('#password').value;
+            const user = this.state.users[email];
+
+            if (!name) {
+                this.showToast("Nama lengkap wajib diisi!", false);
+                return;
+            }
+
+            if (user) {
+                if (user.role !== selectedRole) {
+                    this.showToast(`Akun ini bukan ${selectedRole}, coba peran lainnya.`, false);
+                    return;
+                }
+                
+                const isPasswordCorrect = (user.role === 'admin' && password === 'pengurus') || 
+                                          (user.role === 'anggota' && password === 'anggota');
+
+                if (isPasswordCorrect) {
+                    const sessionUser = { ...user, name: name }; // Update user's name for this session
+                    this.state.currentUser = sessionUser;
+                    this.elements.loginScreen.classList.add('hidden');
+                    this.elements.mainApp.classList.remove('hidden');
+                    this.updateUI();
+                    this.showView('dashboard');
+                } else {
+                    this.showToast("Password salah", false);
+                }
+            } else {
+                this.showToast("Email tidak ditemukan", false);
+            }
+        },
+
+        handleLogout() {
+            this.state.currentUser = null;
+            this.elements.mainApp.classList.add('hidden');
+            this.elements.loginScreen.classList.remove('hidden');
+            this.elements.app.classList.remove('is-admin', 'is-anggota');
+        },
+        
+        updateUI() {
+            if (!this.state.currentUser) return;
+            // Set user role class for CSS selectors
+            this.elements.app.classList.toggle('is-admin', this.state.currentUser.role === 'admin');
+            this.elements.app.classList.toggle('is-anggota', this.state.currentUser.role === 'anggota');
+
+            document.getElementById('eskul-name-sidebar').textContent = this.state.eskulName;
+            document.getElementById('user-name-sidebar').textContent = this.state.currentUser.name;
+            document.getElementById('user-role-sidebar').textContent = this.state.currentUser.role.charAt(0).toUpperCase() + this.state.currentUser.role.slice(1);
+            document.getElementById('user-avatar-sidebar').src = `https://placehold.co/40x40/e0e7ff/4f46e5?text=${this.state.currentUser.name.charAt(0)}`;
+            
+            lucide.createIcons();
+        },
+
+        showView(viewId) {
+            const template = document.getElementById(`view-${viewId}`);
+            if (!template) return;
+            this.elements.mainContent.innerHTML = template.innerHTML;
+            
+            this.elements.mainApp.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active-nav-link', 'bg-indigo-900/50');
+                if (link.dataset.view === viewId) {
+                    link.classList.add('active-nav-link');
+                }
+                const baseClasses = ['flex', 'items-center', 'gap-3', 'px-3', 'py-2.5', 'rounded-lg', 'transition'];
+                link.classList.add(...baseClasses);
+            });
+            this.state.currentView = viewId;
+            const renderMethod = `renderView_${viewId}`;
+            if (typeof this[renderMethod] === 'function') {
+                this[renderMethod]();
+            } else {
+                 console.warn(`No render method for view: ${viewId}`);
+            }
+            this.updateUI();
+        },
+
+        showToast(message, isSuccess = true) {
+            this.elements.toast.classList.remove('hidden');
+            this.elements.toastMessage.textContent = message;
+            this.elements.toast.className = `fixed bottom-8 right-8 text-white py-3 px-6 rounded-lg shadow-lg transition-transform duration-300 transform-gpu ${isSuccess ? 'bg-green-600' : 'bg-red-600'} translate-y-0`;
+            setTimeout(() => {
+                this.elements.toast.classList.add('translate-y-24');
+                setTimeout(() => this.elements.toast.classList.add('hidden'), 300);
+            }, 3000);
+        },
+
+        showModal(title, bodyHtml, onSave) {
+            const modalTemplate = document.getElementById('modal-template').innerHTML;
+            this.elements.modalContainer.innerHTML = modalTemplate;
+            const modal = this.elements.modalContainer.querySelector('.modal-overlay');
+            modal.querySelector('.modal-title').textContent = title;
+            modal.querySelector('.modal-body').innerHTML = bodyHtml;
+
+            modal.querySelector('.modal-close').addEventListener('click', () => modal.remove());
+            modal.addEventListener('click', (e) => {
+                if(e.target === modal) modal.remove();
+            });
+
+            if (onSave) {
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = 'Simpan';
+                saveBtn.className = 'w-full mt-4 bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700';
+                saveBtn.addEventListener('click', () => {
+                    onSave(modal.querySelector('.modal-body'));
+                    modal.remove();
+                });
+                modal.querySelector('.modal-body').append(saveBtn);
+            }
+            lucide.createIcons();
+        },
+
+        promptForAttendanceDetails(type) {
+            const formHtml = `
+                <div class="space-y-4">
+                    <div>
+                        <label for="form-nama" class="block text-sm font-medium text-slate-600 mb-1">Nama Lengkap</label>
+                        <input type="text" id="form-nama" value="${this.state.currentUser.name}" class="w-full p-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label for="form-kelas" class="block text-sm font-medium text-slate-600 mb-1">Kelas</label>
+                        <select id="form-kelas" class="w-full p-2 border rounded-lg">
+                            <option value="">Pilih Kelas</option>
+                            <optgroup label="Kelas 10">
+                                ${Array.from({length: 12}, (_, i) => String.fromCharCode(65 + i)).map(c => `<option value="10-${c}">10-${c}</option>`).join('')}
+                            </optgroup>
+                            <optgroup label="Kelas 11">
+                                ${Array.from({length: 12}, (_, i) => String.fromCharCode(65 + i)).map(c => `<option value="11-${c}">11-${c}</option>`).join('')}
+                            </optgroup>
+                            <optgroup label="Kelas 12">
+                                ${Array.from({length: 12}, (_, i) => String.fromCharCode(65 + i)).map(c => `<option value="12-${c}">12-${c}</option>`).join('')}
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="form-dokumentasi" class="block text-sm font-medium text-slate-600 mb-1">Dokumentasi (Foto)</label>
+                        <input type="file" id="form-dokumentasi" accept="image/*" class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                    </div>
+                </div>`;
+            
+            this.showModal('Konfirmasi Kehadiran', formHtml, body => {
+                const name = body.querySelector('#form-nama').value.trim();
+                const kelas = body.querySelector('#form-kelas').value;
+                const documentation = body.querySelector('#form-dokumentasi').files[0];
+
+                if (!name || !kelas) {
+                    this.showToast('Nama dan kelas wajib diisi!', false);
+                    return;
+                }
+                
+                // Add to attendance record
+                const newAttendance = {
+                    userId: this.state.currentUser.id,
+                    date: new Date().toISOString().slice(0, 10),
+                    status: "Hadir",
+                    name: name,
+                    kelas: kelas,
+                    doc: documentation ? documentation.name : null
+                };
+                this.state.attendance.push(newAttendance);
+                this.state.currentUser.stats.kehadiran++;
+                this.state.currentUser.stats.poin += 5;
+
+                // Add to activity log for admin
+                const logMessage = {
+                    type: 'absen',
+                    name: name,
+                    kelas: kelas,
+                    time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute:'2-digit' })
+                };
+                this.state.activityLog.unshift(logMessage);
+                if (this.state.activityLog.length > 5) { this.state.activityLog.pop(); }
+
+                const documentationMessage = documentation ? " dengan dokumentasi." : ".";
+                if (type === 'qr') {
+                    this.startQrScanner({ name, kelas, hasDocumentation: !!documentation });
+                } else {
+                    this.showToast(`Kehadiran manual berhasil: ${name} (${kelas})${documentationMessage}`);
+                    this.showView('dashboard');
+                }
+                this.updateUI();
+            });
+        },
+
+        // --- RENDER METHODS FOR EACH VIEW ---
+        renderView_dashboard() {
+            document.getElementById('user-name-dashboard').textContent = this.state.currentUser.name;
+            document.getElementById('member-count').textContent = Object.keys(this.state.users).length;
+            document.getElementById('kehadiran-count').textContent = this.state.currentUser.stats.kehadiran;
+            document.getElementById('poin-count').textContent = this.state.currentUser.stats.poin;
+            document.getElementById('lencana-count').textContent = this.state.currentUser.stats.lencana;
+            
+            // Render Jadwal Terdekat
+            const jadwalList = document.getElementById('jadwal-terdekat-list');
+            if(this.state.schedule.length === 0){
+                jadwalList.innerHTML = `<div class="text-center text-slate-400 p-4"><p>Belum ada jadwal terdekat.</p></div>`;
+            } else {
+                jadwalList.innerHTML = this.state.schedule.slice(0, 2).map(j => `
+                    <div class="flex items-center justify-between p-4 border rounded-lg">
+                        <div class="flex items-center gap-4">
+                            <div class="p-3 bg-indigo-100 rounded-lg"><i data-lucide="${j.type === 'event' ? 'party-popper' : 'calendar-clock'}" class="w-6 h-6 text-indigo-600"></i></div>
+                            <div><p class="font-semibold">${j.hari}, ${j.jam}</p><p class="text-sm text-slate-500">${j.deskripsi}</p></div>
+                        </div><i data-lucide="chevron-right" class="text-slate-400"></i>
+                    </div>`).join('');
+            }
+
+            // Render Pengumuman
+            const renderAnnouncements = () => {
+                const announcementContainer = document.getElementById('announcement-list');
+                 if(this.state.announcements.length === 0){
+                    announcementContainer.innerHTML = `<div class="text-center text-slate-400 p-4"><p>Tidak ada pengumuman.</p></div>`;
+                 } else {
+                    announcementContainer.innerHTML = this.state.announcements.map(a => `
+                    <div class="bg-orange-100 border-l-4 border-orange-500 text-orange-700 p-4 rounded-r-lg">
+                        <p class="font-bold">${a.title}</p><p class="text-sm">${a.body}</p>
+                    </div>`).join('');
+                 }
+            };
+            renderAnnouncements();
+
+            // Render Activity Log for Admin
+            const activityLogList = document.getElementById('activity-log-list');
+            if (activityLogList) {
+                if (this.state.activityLog.length === 0) {
+                    activityLogList.innerHTML = `<p class="text-sm text-slate-400 text-center">Belum ada aktivitas terbaru.</p>`;
+                } else {
+                    activityLogList.innerHTML = this.state.activityLog.map(log => {
+                        const icon = log.type === 'absen' ? 'user-check' : 'dollar-sign';
+                        const color = log.type === 'absen' ? 'green' : 'blue';
+                        const text = log.type === 'absen' 
+                            ? `<span class="font-semibold">${log.name}</span> (${log.kelas}) telah absen.`
+                            : `<span class="font-semibold">${log.name}</span> telah membayar uang kas.`;
+                        return `
+                        <div class="flex items-start gap-3">
+                            <div class="p-2 bg-${color}-100 rounded-full mt-1"><i data-lucide="${icon}" class="w-4 h-4 text-${color}-600"></i></div>
+                            <div>
+                                <p class="text-sm">${text}</p>
+                                <p class="text-xs text-slate-400">${log.time}</p>
+                            </div>
+                        </div>`;
+                    }).join('');
+                }
+            }
+
+            document.getElementById('edit-announcement-btn').addEventListener('click', () => {
+                let formHtml = this.state.announcements.map((a, i) => `
+                    <div class="mb-4 p-2 border rounded">
+                        <input type="text" value="${a.title}" data-index="${i}" data-field="title" class="w-full font-bold border-b p-1 mb-1" placeholder="Judul">
+                        <textarea data-index="${i}" data-field="body" class="w-full text-sm p-1" rows="2" placeholder="Isi pengumuman">${a.body}</textarea>
+                    </div>`).join('');
+                this.showModal('Edit Pengumuman', formHtml, (modalBody) => {
+                    modalBody.querySelectorAll('input, textarea').forEach(el => {
+                        const { index, field } = el.dataset;
+                        this.state.announcements[index][field] = el.value;
+                    });
+                    renderAnnouncements();
+                    this.showToast('Pengumuman diperbarui!');
+                });
+            });
+            document.getElementById('feedback-btn').addEventListener('click', () => {
+                const formHtml = `<textarea id="feedback-text" class="w-full p-2 border rounded-lg" rows="4" placeholder="Tulis masukan Anda di sini..."></textarea>`;
+                this.showModal('Beri Umpan Balik', formHtml, () => {
+                    this.showToast('Terima kasih atas masukan Anda!');
+                });
+            });
+        },
+        
+        renderView_kehadiran() {
+            document.getElementById('scan-qr-btn').onclick = () => this.promptForAttendanceDetails('qr');
+            document.getElementById('manual-presence-btn').onclick = () => this.promptForAttendanceDetails('manual');
+        },
+
+        renderView_jadwal() {
+             const render = () => {
+                const container = document.getElementById('jadwal-list');
+                if (this.state.schedule.length === 0) {
+                    container.innerHTML = `<div class="text-center text-slate-500 p-8"><i data-lucide="calendar-off" class="w-16 h-16 mx-auto mb-4 text-slate-300"></i><h3 class="text-lg font-semibold">Belum Ada Jadwal</h3><p>Admin bisa menambahkan jadwal kegiatan baru menggunakan tombol 'Tambah Jadwal'.</p></div>`;
+                } else {
+                    container.innerHTML = this.state.schedule.map(j => `
+                    <div class="flex items-start md:items-center flex-col md:flex-row justify-between p-4 border-b">
+                        <div class="flex items-center gap-4 mb-2 md:mb-0">
+                            <div class="p-4 bg-slate-100 rounded-lg"><i data-lucide="${j.type === 'event' ? 'party-popper' : 'cpu'}" class="w-8 h-8 text-indigo-600"></i></div>
+                            <div>
+                                <p class="text-lg font-bold">${j.hari}, ${j.jam} <span class="text-sm font-normal text-white rounded-full px-2 py-0.5 ml-2 ${j.type === 'event' ? 'bg-red-500' : 'bg-blue-500'}">${j.type}</span></p>
+                                <p class="text-slate-600">${j.lokasi}</p>
+                                <p class="text-sm text-slate-500 mt-1">${j.deskripsi}</p>
+                            </div>
+                        </div>
+                    </div>`).join('');
+                }
+                lucide.createIcons();
+            };
+            render();
+            document.getElementById('add-schedule-btn').addEventListener('click', () => {
+                const formHtml = `
+                    <div class="space-y-4">
+                        <select id="form-type" class="w-full p-2 border rounded"><option value="rutin">Rutin</option><option value="event">Event</option></select>
+                        <input type="text" id="form-hari" placeholder="Hari (cth: Rabu)" class="w-full p-2 border rounded">
+                        <input type="text" id="form-jam" placeholder="Jam (cth: 15:30)" class="w-full p-2 border rounded">
+                        <input type="text" id="form-lokasi" placeholder="Lokasi" class="w-full p-2 border rounded">
+                        <textarea id="form-deskripsi" placeholder="Deskripsi" class="w-full p-2 border rounded" rows="3"></textarea>
+                    </div>`;
+                this.showModal('Tambah Jadwal Baru', formHtml, body => {
+                    const newSchedule = {
+                        id: 'J' + Date.now(),
+                        type: body.querySelector('#form-type').value,
+                        hari: body.querySelector('#form-hari').value,
+                        jam: body.querySelector('#form-jam').value,
+                        lokasi: body.querySelector('#form-lokasi').value,
+                        deskripsi: body.querySelector('#form-deskripsi').value,
+                        qr: 'presensi-' + Date.now()
+                    };
+                    this.state.schedule.push(newSchedule);
+                    render();
+                    this.showToast('Jadwal baru ditambahkan!');
+                });
+            });
+        },
+        
+        renderView_laporan() {
+            // Render Admin Table
+            const allAttendanceTable = document.getElementById('semua-riwayat-kehadiran-table');
+            if (allAttendanceTable) {
+                if (this.state.attendance.length === 0) {
+                     allAttendanceTable.innerHTML = `<tr><td colspan="4" class="text-center text-slate-400 p-4">Belum ada data kehadiran dari anggota.</td></tr>`;
+                } else {
+                    allAttendanceTable.innerHTML = this.state.attendance.map(k => `
+                    <tr class="border-b">
+                        <td class="p-3">${k.date}</td>
+                        <td class="p-3 font-medium">${k.name}</td>
+                        <td class="p-3 text-slate-500">${k.kelas}</td>
+                        <td class="p-3 text-slate-500">${k.doc ? `<i data-lucide="image" class="w-5 h-5 text-indigo-500"></i>` : '-'}</td>
+                    </tr>`).join('');
+                }
+            }
+
+            // Render Personal Table
+            const myAttendance = this.state.attendance.filter(a => a.userId === this.state.currentUser.id);
+            const tableBody = document.getElementById('riwayat-kehadiran-table');
+            if (myAttendance.length > 0) {
+                 tableBody.innerHTML = myAttendance.map(k => `
+                    <tr class="border-b">
+                        <td class="p-3">${k.date}</td>
+                        <td class="p-3"><span class="px-2 py-1 text-xs font-semibold rounded-full ${k.status === 'Hadir' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">${k.status}</span></td>
+                    </tr>`).join('');
+            } else {
+                 tableBody.innerHTML = `<tr><td colspan="2" class="text-center text-slate-400 p-4">Anda belum memiliki riwayat kehadiran.</td></tr>`;
+            }
+
+            // Render Chart
+            const ctx = document.getElementById('attendanceChart').getContext('2d');
+            if (this.state.attendanceChart) this.state.attendanceChart.destroy();
+            const chartLabels = ['Juni', 'Juli', 'Agustus', 'September', 'Oktober'];
+            const chartData = [0, 0, 0, 0, 0]; // Placeholder data, will be 0 for new user.
+            this.state.attendanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: chartLabels, datasets: [{ label: 'Jumlah Kehadiran', data: chartData, backgroundColor: 'rgba(79, 70, 229, 0.8)', borderRadius: 5 }] },
+                options: { responsive: true, scales: { y: { beginAtZero: true } } }
+            });
+            
+            // Export CSV
+            const exportBtn = document.getElementById('export-csv-btn');
+            if (exportBtn) {
+                exportBtn.onclick = () => {
+                     let csvContent = "data:text/csv;charset=utf-8,Tanggal,UserID,Nama,Kelas,Status\n" + this.state.attendance.map(e => `${e.date},${e.userId},${e.name},${e.kelas},${e.status}`).join("\n");
+                     var encodedUri = encodeURI(csvContent);
+                     var link = document.createElement("a");
+                     link.setAttribute("href", encodedUri);
+                     link.setAttribute("download", "laporan_kehadiran_semua.csv");
+                     document.body.appendChild(link);
+                     link.click();
+                     link.remove();
+                     this.showToast("Laporan sedang diunduh...");
+                };
+            }
+        },
+        
+        renderView_peringkat() {
+             const sortedUsers = Object.values(this.state.users).sort((a, b) => b.stats.poin - a.stats.poin);
+             document.getElementById('leaderboard-list').innerHTML = sortedUsers.map((user, index) => {
+                 const medal = ['gold', 'silver', '#cd7f32'][index] || 'gray';
+                 const isCurrentUser = user.id === this.state.currentUser.id;
+                 return `
+                 <div class="flex items-center bg-white p-4 rounded-lg shadow-sm ${isCurrentUser ? 'ring-2 ring-indigo-500' : ''}">
+                    <div class="w-10 text-center font-bold text-lg text-slate-500">${index + 1}</div>
+                    <img src="https://placehold.co/40x40/e0e7ff/4f46e5?text=${user.avatar}" class="w-10 h-10 rounded-full mx-4">
+                    <div class="flex-grow font-semibold">${user.name}</div>
+                    <div class="flex items-center gap-2 font-bold text-yellow-600">
+                        <i data-lucide="star" class="w-5 h-5 fill-current" style="color: ${['gold', 'silver', '#D4AF37'][index] || 'transparent'};"></i> ${user.stats.poin} Poin
+                    </div>
+                 </div>`;
+             }).join('');
+             lucide.createIcons();
+        },
+        
+        renderView_anggota() {
+             const render = () => {
+                document.getElementById('member-list-table').innerHTML = Object.values(this.state.users).map(member => `
+                <tr class="border-b"><td class="p-4 font-medium">${member.name}</td><td class="p-4 text-slate-500">${Object.keys(this.state.users).find(key => this.state.users[key] === member)}</td><td class="p-4 text-slate-500">${member.stats.poin}</td><td class="p-4 flex gap-2"><button class="text-blue-600 hover:text-blue-800"><i data-lucide="edit"></i></button><button class="text-red-600 hover:text-red-800"><i data-lucide="trash-2"></i></button></td></tr>`).join('');
+                lucide.createIcons();
+            };
+            render();
+            document.getElementById('add-member-btn').addEventListener('click', () => this.showToast("Fitur tambah anggota akan datang!", false));
+        },
+        
+        renderView_keuangan() {
+            const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+            
+            if (this.state.currentUser.role === 'admin') {
+                const renderAdmin = () => {
+                    let income = 0, expense = 0;
+                    const transactionContainer = document.getElementById('transaction-list');
+                    if (this.state.transactions.length === 0) {
+                        transactionContainer.innerHTML = `<tr><td colspan="3" class="text-center p-4 text-slate-400">Belum ada transaksi.</td></tr>`;
+                    } else {
+                         this.state.transactions.forEach(t => t.type === 'income' ? income += t.amount : expense += t.amount);
+                         transactionContainer.innerHTML = this.state.transactions.map(t => `
+                            <tr class="border-b"><td class="p-3 text-slate-500">${t.date}</td><td class="p-3">${t.desc}</td><td class="p-3 font-semibold ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}">Rp ${t.amount.toLocaleString('id-ID')}</td></tr>`).join('');
+                    }
+                    document.getElementById('total-income').textContent = `Rp ${income.toLocaleString('id-ID')}`;
+                    document.getElementById('total-expense').textContent = `Rp ${Math.abs(expense).toLocaleString('id-ID')}`;
+                    document.getElementById('final-balance').textContent = `Rp ${(income - expense).toLocaleString('id-ID')}`;
+                    
+                    const kasStatusList = document.getElementById('kas-status-list');
+                    kasStatusList.innerHTML = Object.values(this.state.users).filter(u => u.role === 'anggota').map(user => {
+                        const status = user.kasStatus[currentMonth] === 'lunas' 
+                            ? '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Lunas</span>' 
+                            : '<span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Belum Lunas</span>';
+                        return `<tr class="border-b"><td class="p-3 font-medium">${user.name}</td><td class="p-3">${status}</td></tr>`;
+                    }).join('');
+                };
+                renderAdmin();
+                document.getElementById('add-transaction-btn').addEventListener('click', () => {
+                    const formHtml = `
+                        <div class="space-y-4">
+                            <select id="form-type" class="w-full p-2 border rounded"><option value="income">Pemasukan</option><option value="expense">Pengeluaran</option></select>
+                            <input type="date" id="form-date" class="w-full p-2 border rounded">
+                            <input type="text" id="form-desc" placeholder="Deskripsi" class="w-full p-2 border rounded">
+                            <input type="number" id="form-amount" placeholder="Jumlah (cth: 50000)" class="w-full p-2 border rounded">
+                        </div>`;
+                    this.showModal('Tambah Transaksi Baru', formHtml, body => {
+                        const newTransaction = { date: body.querySelector('#form-date').value, desc: body.querySelector('#form-desc').value, amount: parseInt(body.querySelector('#form-amount').value), type: body.querySelector('#form-type').value };
+                        this.state.transactions.push(newTransaction);
+                        renderAdmin();
+                        this.showToast('Transaksi baru ditambahkan!');
+                    });
+                });
+            } else { // Anggota
+                const renderAnggota = () => {
+                    const statusCard = document.getElementById('kas-status-card');
+                    const bayarBtn = document.getElementById('bayar-kas-btn');
+                    const hasPaid = this.state.currentUser.kasStatus[currentMonth] === 'lunas';
+
+                    if (hasPaid) {
+                        statusCard.className = 'p-6 rounded-lg mb-6 bg-green-100 text-green-800';
+                        statusCard.innerHTML = `<p class="font-bold text-lg">Lunas</p><p>Terima kasih telah membayar uang kas bulan ini.</p>`;
+                        bayarBtn.disabled = true;
+                        bayarBtn.textContent = 'Sudah Dibayar';
+                    } else {
+                        statusCard.className = 'p-6 rounded-lg mb-6 bg-red-100 text-red-800';
+                        statusCard.innerHTML = `<p class="font-bold text-lg">Belum Lunas</p><p>Tagihan bulan ini: Rp ${this.state.kasAmount.toLocaleString('id-ID')}</p>`;
+                        bayarBtn.disabled = false;
+                        bayarBtn.textContent = 'Bayar Uang Kas';
+                    }
+                };
+                renderAnggota();
+                document.getElementById('bayar-kas-btn').onclick = () => {
+                    const modalBody = `
+                        <div class="text-center">
+                            <p class="mb-4">Silakan scan QRIS di bawah ini untuk membayar sebesar <strong>Rp ${this.state.kasAmount.toLocaleString('id-ID')}</strong>, lalu klik tombol konfirmasi.</p>
+                            <img src="https://placehold.co/250x250/fafafa/333?text=SCAN+QRIS" alt="QRIS Code" class="mx-auto rounded-lg border mb-4">
+                            <button id="konfirmasi-pembayaran-btn" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700">Saya Sudah Bayar</button>
+                        </div>`;
+                    this.showModal('Pembayaran Uang Kas', modalBody);
+                    document.getElementById('konfirmasi-pembayaran-btn').onclick = () => {
+                        this.state.currentUser.kasStatus[currentMonth] = 'lunas';
+                        const newTransaction = { date: new Date().toISOString().slice(0,10), desc: `Uang Kas - ${this.state.currentUser.name}`, amount: this.state.kasAmount, type: 'income' };
+                        this.state.transactions.push(newTransaction);
+                        
+                        const logMessage = { type: 'kas', name: this.state.currentUser.name, time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute:'2-digit' }) };
+                        this.state.activityLog.unshift(logMessage);
+                        if(this.state.activityLog.length > 5) this.state.activityLog.pop();
+
+                        this.elements.modalContainer.innerHTML = '';
+                        this.showToast('Pembayaran berhasil dikonfirmasi!');
+                        renderAnggota();
+                    };
+                };
+            }
+        },
+
+        renderView_pengaturan() {
+            const input = document.getElementById('eskul-name-input');
+            input.value = this.state.eskulName;
+            document.getElementById('save-settings-btn').addEventListener('click', () => {
+                const newName = input.value.trim();
+                if (newName) {
+                    this.state.eskulName = newName;
+                    document.getElementById('eskul-name-sidebar').textContent = newName;
+                    this.showToast('Pengaturan berhasil disimpan!');
+                } else {
+                    this.showToast('Nama eskul tidak boleh kosong', false);
+                }
+            });
+        },
+        
+        // --- UTILITY METHODS ---
+        startQrScanner(attendanceDetails) {
+            const body = `<div id="qr-reader" class="w-full rounded-lg overflow-hidden border"></div><div id="qr-result" class="mt-4 text-center font-medium"></div>`;
+            this.showModal('Scan QR Code Presensi', body);
+            const qrResultDiv = document.getElementById('qr-result');
+            qrResultDiv.textContent = 'Arahkan kamera ke QR Code';
+
+            this.state.html5QrCode = new Html5Qrcode("qr-reader");
+            const successCallback = (decodedText) => {
+                // Find a schedule item where the qr property matches the decoded text
+                const matchedSchedule = this.state.schedule.find(j => j.qr === decodedText);
+                if (matchedSchedule) {
+                    qrResultDiv.textContent = `Berhasil! Kehadiran tercatat.`;
+                    qrResultDiv.className = 'mt-4 text-center font-medium text-green-600';
+                    const documentationMessage = attendanceDetails.hasDocumentation ? " dengan dokumentasi." : ".";
+                    this.showToast(`Presensi berhasil! ${attendanceDetails.name} (${attendanceDetails.kelas}) telah hadir${documentationMessage}`);
+                } else {
+                    qrResultDiv.textContent = `QR Code tidak valid.`;
+                    qrResultDiv.className = 'mt-4 text-center font-medium text-red-600';
+                }
+                this.stopQrScanner();
+                setTimeout(() => {
+                  this.elements.modalContainer.innerHTML = '';
+                  this.showView('dashboard');
+                }, 1500);
+            };
+            this.state.html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } }, successCallback)
+                .catch(() => qrResultDiv.textContent = 'Gagal memulai kamera. Pastikan Anda memberikan izin.');
+        },
+        
+        stopQrScanner() {
+            if (this.state.html5QrCode && this.state.html5QrCode.isScanning) {
+                this.state.html5QrCode.stop().catch(err => console.error("Gagal menghentikan scanner.", err));
+            }
+        },
+    };
+
+    app.init();
+});
+</script>
+
+</body>
+</html>
+
